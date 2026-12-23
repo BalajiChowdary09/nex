@@ -1,0 +1,1 @@
+{"private":true,"scripts":{"build":"esbuild personal.tsx --minify --jsx=automatic --bundle --outfile=../../public/personal.js"},"dependencies":{"esbuild":"0.25.12","react":"19.2.6","react-dom":"19.2.6","lucide-react":"1.96.0","framer-motion":"15.0.3","recharts":"3.11.3","react-is":"19.3.1"}}

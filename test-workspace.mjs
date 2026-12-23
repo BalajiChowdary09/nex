@@ -1,0 +1,45 @@
+import { DatabaseSync } from 'node:sqlite';
+import assert from 'node:assert/strict';
+import { readFileSync } from 'node:fs';
+import {handle} from './lib/workspace.mjs';
+const sql=new DatabaseSync(':memory:');
+sql.exec(readFileSync('drizzle/0000_jittery_blue_blade.sql','utf8'));
+const db={prepare:q=>({bind:(...a)=>{const s=sql.prepare(q);return {first:()=>s.get(...a),all:()=>({results:s.all(...a)}),run:()=>s.run(...a)}}}),batch:a=>a.map(s=>s.run())};
+async function call(owner,path='bootstrap',method='GET',body,status=200){
+ const res=await handle(new Request('https://example.org/api/'+path,{method,headers:{'x-nexora':'1'},body:JSON.stringify(body)}),owner&&{userId:owner,email:owner+'@example.org'},db);
+ assert.equal(res.status,status);return res.json()
+}
+await call(null,'bootstrap','GET',undefined,401);
+let init=await call('a');
+for(const k of ['tasks','events','notes','habits','habitLogs','sessions'])assert.deepEqual(init[k],[]);
+const {task}=await call('a','tasks','POST',{title:'Deadline',dueDate:'2027-01-05',userId:'b'});
+assert.equal((await call('a')).tasks[0].dueDate,'2027-01-05');
+assert.equal((await call('b')).tasks.length,0);
+await call('b','tasks/'+task.id,'PATCH',{completed:true},404);
+await call('b','tasks/'+task.id,'DELETE');
+assert.equal((await call('a')).tasks.length,1);
+await call('b','notes','POST',{title:'Private'});
+const {habit}=await call('a','habits','POST',{name:'Walk'});
+await call('a','habits/'+habit.id,'PATCH',{day:'2026-12-23'});
+assert.equal((await call('a')).habitLogs.length,1);
+await call('a','profile','DELETE');
+assert.equal((await call('a')).tasks.length,0);
+assert.equal((await call('b')).notes.length,1);
+console.log('Passed empty state, auth, reload, isolation, habit, wipe');
+assert.equal((await call('a','history')).items.length,0);
+assert.equal((await call('b','history')).items.length,1);
+await call('a','history','PATCH',{enabled:false});
+await call('a','tasks','POST',{title:'Hidden title'});
+assert.equal((await call('a','history')).items.length,0);
+await call('a','history','PATCH',{enabled:true});
+for(let i=0;i<103;i++) await call('a','notes','POST',{title:'Sensitive',body:'Private text'});
+const log=await call('a','history');
+assert.equal(log.items.length,100);
+assert.ok(!JSON.stringify(log).includes('Sensitive')&&!JSON.stringify(log).includes('Private text'));
+assert.equal((await call('a','export')).activity.length,100);
+await call('a','history','DELETE',{},400);
+await call('a','history','DELETE',{confirm:true});
+assert.equal((await call('a','history')).items.length,0);
+assert.equal((await call('a')).notes.length,103);
+assert.equal((await call('b','history')).items.length,1);
+console.log('History limits, isolation, privacy, pause and clearing passed');
