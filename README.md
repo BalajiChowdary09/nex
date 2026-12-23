@@ -62,3 +62,4 @@ npm --prefix examples/dashboard run build
 This is a source snapshot of the server-backed NEXORA website. The live site uses ChatGPT sign-in, a trusted identity gateway and Cloudflare D1. The repository includes local binding names only. It contains no hosted records or live project ID.
 
 GitHub Pages cannot run the server routes. Before any independent public deployment, configure trusted authentication and a database for the destination. The current backend relies on identity headers supplied by the hosting gateway. Never expose it directly to untrusted client-supplied identity headers.
+# nex
